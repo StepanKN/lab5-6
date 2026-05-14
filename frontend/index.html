@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToDo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --border: #2a2a2a;
+    --accent: #00ff88; --accent2: #ff6b35; --text: #e8e8e8;
+    --muted: #666; --danger: #ff4444;
+  }
+  body { font-family: 'JetBrains Mono', monospace; background: var(--bg); color: var(--text); min-height: 100vh; padding: 40px 20px; }
+  .container { max-width: 860px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 40px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+  header h1 { font-size: 2rem; font-weight: 700; color: var(--accent); letter-spacing: -1px; }
+  header span { color: var(--muted); font-size: 0.8rem; }
+  .ws-status { margin-left: auto; font-size: 0.75rem; display: flex; align-items: center; gap: 6px; }
+  .ws-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .ws-dot.connected { background: var(--accent); }
+  .tabs { display: flex; gap: 4px; margin-bottom: 28px; }
+  .tab { padding: 8px 20px; border: 1px solid var(--border); background: none; color: var(--muted); font-family: inherit; font-size: 0.8rem; cursor: pointer; transition: all 0.15s; }
+  .tab.active { border-color: var(--accent); color: var(--accent); }
+  .tab:hover:not(.active) { border-color: #444; color: var(--text); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .form-row { display: flex; gap: 8px; margin-bottom: 28px; }
+  input, textarea, select { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 0.85rem; padding: 10px 14px; outline: none; transition: border-color 0.15s; width: 100%; }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 70px; }
+  .btn { padding: 10px 20px; border: 1px solid; font-family: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.15s; white-space: nowrap; background: none; }
+  .btn-primary { border-color: var(--accent); color: var(--accent); }
+  .btn-primary:hover { background: var(--accent); color: #000; }
+  .btn-danger { border-color: var(--danger); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger); color: #fff; }
+  .btn-secondary { border-color: var(--border); color: var(--muted); }
+  .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+  .btn-email { border-color: var(--accent2); color: var(--accent2); }
+  .btn-email:hover { background: var(--accent2); color: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { border-bottom: 1px solid var(--border); }
+  th { text-align: left; padding: 10px 12px; font-size: 0.7rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+  td { padding: 12px; font-size: 0.85rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr { transition: background 0.2s; }
+  tr:hover td { background: var(--surface); }
+  tr.highlight td { background: rgba(0,255,136,0.07); }
+  .done-text { text-decoration: line-through; color: var(--muted); }
+  .badge { display: inline-block; padding: 2px 8px; font-size: 0.7rem; border: 1px solid; }
+  .badge-done { border-color: var(--accent); color: var(--accent); }
+  .badge-todo { border-color: var(--border); color: var(--muted); }
+  .actions { display: flex; gap: 6px; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); padding: 32px; width: 100%; max-width: 480px; }
+  .modal h3 { margin-bottom: 20px; font-size: 1rem; color: var(--accent); }
+  .modal .field { margin-bottom: 14px; }
+  .modal label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 6px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 20px; justify-content: flex-end; }
+  .email-form .field { margin-bottom: 14px; }
+  .email-form label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 6px; }
+  .result-box { margin-top: 16px; padding: 12px; border: 1px solid var(--border); font-size: 0.78rem; color: var(--muted); white-space: pre-wrap; min-height: 48px; background: var(--bg); }
+  .result-box.ok { border-color: var(--accent); color: var(--accent); }
+  .result-box.err { border-color: var(--danger); color: var(--danger); }
+  .empty { color: var(--muted); font-size: 0.85rem; padding: 32px 0; text-align: center; }
+  .detail-view { display: none; }
+  .detail-view.open { display: block; }
+  .detail-card { border: 1px solid var(--border); padding: 24px; margin-bottom: 20px; background: var(--surface); }
+  .detail-card .label { font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+  .detail-card .value { font-size: 0.9rem; margin-bottom: 16px; }
+  .ws-log { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; }
+  .ws-log h4 { font-size: 0.72rem; color: var(--muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+  .ws-events { max-height: 160px; overflow-y: auto; }
+  .ws-event { font-size: 0.75rem; padding: 4px 0; border-bottom: 1px solid var(--border); color: var(--muted); }
+  .ws-event .ev-type { color: var(--accent); margin-right: 8px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>TODO</h1>
+    <span>labs 5–6 / websocket + ci/cd</span>
+    <div class="ws-status">
+      <div class="ws-dot" id="ws-dot"></div>
+      <span id="ws-label">disconnected</span>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('tasks')">Tasks</button>
+    <button class="tab" onclick="switchTab('email')">Email</button>
+  </div>
+
+  <div class="panel active" id="panel-tasks">
+    <div class="form-row">
+      <input type="text" id="new-title" placeholder="New task title..." onkeydown="if(event.key==='Enter') addTask()">
+      <button class="btn btn-primary" onclick="addTask()">+ Add</button>
+    </div>
+
+    <div id="detail-view" class="detail-view">
+      <div class="detail-card">
+        <div class="label">ID</div><div class="value" id="d-id"></div>
+        <div class="label">Title</div><div class="value" id="d-title"></div>
+        <div class="label">Description</div><div class="value" id="d-desc"></div>
+        <div class="label">Status</div><div class="value" id="d-done"></div>
+      </div>
+      <button class="btn btn-secondary" onclick="closeDetail()">← Back to list</button>
+    </div>
+
+    <div id="list-view">
+      <table>
+        <thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="tasks-body"></tbody>
+      </table>
+      <div id="empty" class="empty" style="display:none">No tasks yet</div>
+    </div>
+
+    <div class="ws-log">
+      <h4>WebSocket Events</h4>
+      <div class="ws-events" id="ws-events"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-email">
+    <div class="email-form">
+      <div class="field"><label>To</label><input id="email-to" type="email" placeholder="recipient@example.com"></div>
+      <div class="field"><label>Subject</label><input id="email-subject" placeholder="Subject..."></div>
+      <div class="field"><label>Body</label><textarea id="email-body" placeholder="Message..."></textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-email" onclick="sendEmail()">Send via SMTP</button>
+        <button class="btn btn-secondary" onclick="checkImap()">Check IMAP</button>
+        <button class="btn btn-secondary" onclick="checkPop3()">Check POP3</button>
+      </div>
+      <div id="email-result" class="result-box">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <h3>Edit task</h3>
+    <input type="hidden" id="edit-id">
+    <div class="field"><label>Title</label><input id="edit-title"></div>
+    <div class="field"><label>Description</label><textarea id="edit-desc"></textarea></div>
+    <div class="field">
+      <label>Status</label>
+      <select id="edit-done">
+        <option value="false">Todo</option>
+        <option value="true">Done</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+const WS_URL = 'ws://localhost:8000/ws';
+let ws = null;
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['tasks','email'][i]===name));
+  document.querySelectorAll('.panel').forEach((p,i) => p.classList.toggle('active', ['panel-tasks','panel-email'][i]==='panel-'+name));
+}
+
+function connectWS() {
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => {
+    document.getElementById('ws-dot').classList.add('connected');
+    document.getElementById('ws-label').textContent = 'connected';
+    logEvent('connected', {});
+  };
+  ws.onclose = () => {
+    document.getElementById('ws-dot').classList.remove('connected');
+    document.getElementById('ws-label').textContent = 'disconnected';
+    setTimeout(connectWS, 3000);
+  };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    logEvent(msg.event, msg.data);
+    if (msg.event === 'task_created') addRowOrUpdate(msg.data, true);
+    if (msg.event === 'task_updated') addRowOrUpdate(msg.data, false);
+    if (msg.event === 'task_deleted') removeRow(msg.data.id);
+  };
+}
+
+function logEvent(type, data) {
+  const el = document.getElementById('ws-events');
+  const div = document.createElement('div');
+  div.className = 'ws-event';
+  div.innerHTML = `<span class="ev-type">${type}</span>${JSON.stringify(data)}`;
+  el.prepend(div);
+}
+
+function addRowOrUpdate(task, isNew) {
+  let tr = document.getElementById(`row-${task.id}`);
+  if (!tr) {
+    tr = document.createElement('tr');
+    tr.id = `row-${task.id}`;
+    document.getElementById('tasks-body').prepend(tr);
+    document.getElementById('empty').style.display = 'none';
+  }
+  tr.innerHTML = `
+    <td>${task.id}</td>
+    <td class="${task.done?'done-text':''}">${esc(task.title)}</td>
+    <td><span class="badge ${task.done?'badge-done':'badge-todo'}">${task.done?'done':'todo'}</span></td>
+    <td class="actions">
+      <button class="btn btn-secondary" onclick="viewTask(${task.id})">View</button>
+      <button class="btn btn-secondary" onclick="openEdit(${task.id},'${esc(task.title)}','${esc(task.description||'')}',${task.done})">Edit</button>
+      <button class="btn btn-danger" onclick="deleteTask(${task.id})">Del</button>
+    </td>`;
+  if (isNew) {
+    tr.classList.add('highlight');
+    setTimeout(() => tr.classList.remove('highlight'), 1500);
+  }
+}
+
+function removeRow(id) {
+  const tr = document.getElementById(`row-${id}`);
+  if (tr) tr.remove();
+  if (!document.getElementById('tasks-body').children.length)
+    document.getElementById('empty').style.display = 'block';
+}
+
+async function loadTasks() {
+  const res = await fetch(`${API}/tasks`);
+  const tasks = await res.json();
+  document.getElementById('tasks-body').innerHTML = '';
+  document.getElementById('empty').style.display = tasks.length ? 'none' : 'block';
+  tasks.forEach(t => addRowOrUpdate(t, false));
+}
+
+async function addTask() {
+  const title = document.getElementById('new-title').value.trim();
+  if (!title) return;
+  await fetch(`${API}/tasks`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title})});
+  document.getElementById('new-title').value = '';
+}
+
+async function deleteTask(id) {
+  await fetch(`${API}/tasks/${id}`, {method:'DELETE'});
+}
+
+async function viewTask(id) {
+  const res = await fetch(`${API}/tasks/${id}`);
+  const t = await res.json();
+  document.getElementById('d-id').textContent = t.id;
+  document.getElementById('d-title').textContent = t.title;
+  document.getElementById('d-desc').textContent = t.description || '—';
+  document.getElementById('d-done').textContent = t.done ? 'Done' : 'Todo';
+  document.getElementById('list-view').style.display = 'none';
+  document.getElementById('detail-view').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('list-view').style.display = 'block';
+  document.getElementById('detail-view').classList.remove('open');
+}
+
+function openEdit(id, title, desc, done) {
+  document.getElementById('edit-id').value = id;
+  document.getElementById('edit-title').value = title;
+  document.getElementById('edit-desc').value = desc;
+  document.getElementById('edit-done').value = done;
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('edit-modal').classList.remove('open'); }
+
+async function saveEdit() {
+  const id = document.getElementById('edit-id').value;
+  const body = {
+    title: document.getElementById('edit-title').value,
+    description: document.getElementById('edit-desc').value,
+    done: document.getElementById('edit-done').value === 'true'
+  };
+  await fetch(`${API}/tasks/${id}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  closeModal();
+}
+
+async function sendEmail() {
+  const req = { to: document.getElementById('email-to').value, subject: document.getElementById('email-subject').value, body: document.getElementById('email-body').value };
+  const box = document.getElementById('email-result');
+  box.className = 'result-box'; box.textContent = 'Sending...';
+  try {
+    const res = await fetch(`${API}/email/smtp`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(req)});
+    const data = await res.json();
+    box.className = res.ok ? 'result-box ok' : 'result-box err';
+    box.textContent = JSON.stringify(data, null, 2);
+  } catch(e) { box.className='result-box err'; box.textContent=e.message; }
+}
+
+async function checkImap() {
+  const box = document.getElementById('email-result');
+  box.className='result-box'; box.textContent='Checking IMAP...';
+  try {
+    const res = await fetch(`${API}/email/imap`);
+    const data = await res.json();
+    box.className = res.ok ? 'result-box ok' : 'result-box err';
+    box.textContent = JSON.stringify(data, null, 2);
+  } catch(e) { box.className='result-box err'; box.textContent=e.message; }
+}
+
+async function checkPop3() {
+  const box = document.getElementById('email-result');
+  box.className='result-box'; box.textContent='Checking POP3...';
+  try {
+    const res = await fetch(`${API}/email/pop3`);
+    const data = await res.json();
+    box.className = res.ok ? 'result-box ok' : 'result-box err';
+    box.textContent = JSON.stringify(data, null, 2);
+  } catch(e) { box.className='result-box err'; box.textContent=e.message; }
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+connectWS();
+loadTasks();
+</script>
+</body>
+</html>
